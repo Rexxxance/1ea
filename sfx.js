@@ -19,7 +19,7 @@
   async function load() {
     if (loading) return loading;
     ctx();
-    const get = async (name, file) => { try { const r = await fetch("sfx/" + file); const b = await AC.decodeAudioData(await r.arrayBuffer()); buf[name] = b;
+    const get = async (name, file) => { try { let ab; const pk = window.SFX_DATA && window.SFX_DATA[file]; if (pk) { const bin = atob(pk), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); ab = u.buffer; } else { const r = await fetch("sfx/" + file); ab = await r.arrayBuffer(); } const b = await AC.decodeAudioData(ab); buf[name] = b;
         // skip the silent lead-in (mp3 padding) so every hit lands exactly on its time
         const d = b.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < 0.008) i++;
         lead[name] = Math.max(0, i / b.sampleRate - 0.001); } catch (e) { console.warn("sfx missing", file); } };

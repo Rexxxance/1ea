@@ -5,7 +5,7 @@ html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!
 body{cursor:none}
 button,select{cursor:none}
 .hl{color:var(--y)}
-section[data-theme=light]{background:var(--y);color:var(--k)}
+section[data-theme=light]{background:var(--y);color:var(--k)}section[data-theme=dark]{background:var(--k)}.hwrap section,section.fadeable{background:transparent}
 /* one section per screen */
 .scr{min-height:100vh;display:flex;align-items:center;position:relative;overflow:hidden}
 .col{width:min(640px,80vw);text-align:left;display:flex;flex-direction:column;align-items:flex-start}
@@ -27,7 +27,7 @@ section[data-theme=light]{background:var(--y);color:var(--k)}
 .hero{height:100vh}
 .hero svg{position:absolute;inset:0;width:100%;height:100%}
 /* the 1 e & a dots */
-.beat4{display:flex;align-items:center;justify-content:flex-start;gap:54px;margin-top:8px;height:60px}
+.beat4{display:flex;align-items:flex-start;justify-content:flex-start;gap:54px;margin-top:8px;height:96px}
 .beat4 i{width:var(--s);height:var(--s);border-radius:50%;background:var(--k);display:block;transition:transform .12s ease-out}
 .beat4 i.on{transform:scale(1.35)}
 /* diagrams */
@@ -98,11 +98,11 @@ footer{display:flex;justify-content:space-between;gap:40px;padding:28px 4vw;colo
 @media (max-width:900px){.duo{grid-template-columns:1fr}}
 .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.12em;margin-bottom:-.12em}
 .w>span{display:inline-block;transform-origin:left bottom;will-change:transform,opacity}
-html{overflow-x:hidden;scrollbar-width:none}body{overflow-x:hidden}::-webkit-scrollbar{display:none}
+html{overflow-x:clip;scrollbar-width:none}body{overflow-x:clip}::-webkit-scrollbar{display:none}
 .duo{grid-template-columns:1fr 1.15fr}
-footer#foot{display:block;position:relative;height:95vh;margin-top:22vh;padding:0}
+footer#foot{display:block;position:relative;margin-top:0;padding:56px 0 34px;background:var(--k)}
 #dotfield{position:absolute;inset:0;width:100%;height:100%}
-.credits{position:absolute;left:0;right:0;bottom:26px;display:flex;justify-content:space-between;gap:24px;padding:0 4vw;font-size:11px;letter-spacing:.05em;color:#8F8B84;pointer-events:none}
+.credits{position:relative;align-items:center;display:flex;justify-content:space-between;gap:24px;padding:0 4vw;font-size:11px;letter-spacing:.05em;color:#8F8B84;pointer-events:none}
 .credits span:first-child{color:var(--y);font:500 14px owners,Inter}
 .song{display:flex;align-items:center;gap:10px;margin-top:6px;font:500 13px Inter;color:var(--y);cursor:none}
 .song input{display:none}
@@ -120,3 +120,63 @@ body.editing .ed.sel{outline:2px solid #F3EF12}
 .closing .big{max-width:none}
 #seam{position:absolute;left:0;top:0;width:100%;height:340px;pointer-events:none;z-index:1}
 .closing .col{position:relative;z-index:2}
+
+/* horizontal scroll for the music terms */
+.hwrap{position:relative;height:calc(var(--n,6) * 100vh)}
+.hpin{position:sticky;top:0;height:100vh;overflow:hidden}
+.htrack{display:flex;height:100vh;will-change:transform}
+.htrack>.scr{flex:0 0 100vw;width:100vw;height:100vh;min-height:100vh}
+/* edit inspector */
+#edpanel{position:fixed;right:20px;top:50%;transform:translateY(-50%);z-index:91;display:none;flex-direction:column;gap:10px;width:250px;background:#111;color:#eee;padding:14px 16px;border-radius:14px;font:12px Inter;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+body.editing #edpanel{display:flex}
+#edpanel label{display:grid;grid-template-columns:1fr 46px;gap:2px 8px;align-items:center}
+#edpanel input{grid-column:1/3;width:100%;accent-color:#F3EF12}
+#edpanel label em{grid-row:1;grid-column:2;text-align:right;font-style:normal;color:#F3EF12}
+#edpanel button{background:#333;color:#eee;border:0;border-radius:999px;padding:6px 12px;font:500 12px Inter;cursor:pointer}
+#edpanel.none label,#edpanel.none button{opacity:.3;pointer-events:none}
+
+/* sections breathe: colour fades between chapters, empty space between pages */
+.gap{height:45vh}.gap.light{background:var(--y)}.gap.dark{background:var(--k)}
+.tz{height:110vh}
+#seam{display:none}
+/* term pages: text one side, diagram the other, alternating */
+.tgrid{width:min(1240px,84vw);margin:0 auto;display:grid;grid-template-columns:1fr 1.15fr;gap:6vw;align-items:center}
+.tgrid .txt{display:flex;flex-direction:column;align-items:flex-start;text-align:left}
+.tgrid.B{grid-template-columns:1.15fr 1fr}
+.tgrid.B .txt{order:2;align-items:flex-end;text-align:right}
+.tgrid.B .dia{order:1}
+.tgrid .dia{width:100%}
+.term .big{font-size:clamp(36px,3.6vw,60px)}
+.term .p{font-size:clamp(15px,1.15vw,19px);max-width:26em}
+@media (max-width:900px){.tgrid,.tgrid.B{grid-template-columns:1fr}.tgrid.B .txt{order:0;align-items:flex-start;text-align:left}}
+
+/* 1 e & a count labels */
+.b4{display:flex;flex-direction:column;align-items:center;gap:14px;min-width:46px}
+.b4 i{flex:none}.b4 em{font-style:normal;font-family:owners,Inter;font-weight:500;font-size:20px;letter-spacing:-.01em;opacity:.55;transition:opacity .12s}
+.b4 i:not(.on)+em{}.b4.on em{opacity:1}
+.b4 span.spacer{flex:1}
+.beat4 .b4 i{align-self:center;margin-top:calc((46px - var(--s)) / 2)}
+/* textured flash transition between yellow and black */
+.fx{position:relative;height:85vh;background:var(--k)}
+.fx canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* edit: text box handle + align */
+#edHandle{position:fixed;z-index:92;width:14px;height:34px;margin:-17px 0 0 -7px;border-radius:7px;background:#F3EF12;cursor:ew-resize;display:none;box-shadow:0 0 0 2px #111}
+body.editing #edHandle.show{display:block}
+#edpanel .algn{display:flex;gap:6px}#edpanel .algn button{flex:1;padding:5px 0}
+#edpanel .algn button.on{background:#F3EF12;color:#111}
+.dia svg .edsel{stroke:#F3EF12;stroke-width:2}
+body.editing .dia.sel svg circle,body.editing .dia.sel svg text{cursor:grab}
+
+.fx{height:80vh}
+/* hero logo heartbeat */
+
+@keyframes beat{0%{transform:scale(1)}12%{transform:scale(1.014)}38%{transform:scale(1.003)}100%{transform:scale(1)}}
+.flogo{display:inline-block;height:22px}.flogo svg{height:100%;width:auto;display:block}
+
+/* the word rhythm keeps a soft pulse */
+.w:has(.rhy){overflow:visible}
+.rhy{display:inline-block;transform-origin:50% 60%}
+.rhy:hover{animation:rhy .64s infinite cubic-bezier(.3,0,.2,1)}
+@keyframes rhy{0%{transform:scale(1)}14%{transform:scale(1.055)}45%{transform:scale(1.008)}100%{transform:scale(1)}}
+
+.dia .mute{opacity:.22;transition:opacity .3s}

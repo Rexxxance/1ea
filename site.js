@@ -13,7 +13,7 @@
   const GROOVE_LABELS = ["1", "2", "3", "4", "5", "6"];
   const SPEC = {
     key: { theme: "light", h: 200, ly: 182, pitchY: m => 150 - (m - 60) * 9, rad: [7, 4, 12, 8, 8, 12], rows: [{ bpm: 96, x0: 25, sx: 100, back: "waltz", notes: [
-      ["Hap", 0, .75, 67], ["py", .75, .25, 67, 0, 0, 0, 0, 0, -10], ["BIRTH", 1, 1, 69, 0, 0, "a", 1, 1, 14], ["day", 2, 1, 67], ["to", 3, 1, 72], ["YOU", 4, 2, 71, 0, 0, "a", 1]] }] },
+      ["Hap", 0, .75, 67], ["py", .75, .25, 67, 0, 0, 0, 0, 0, -10], ["BIRTH", 1, 1, 69, 0, 0, "a", 1, 1, 0, 34], ["day", 2, 1, 67], ["to", 3, 1, 72], ["YOU", 4, 2, 71, 0, 0, "a", 1]] }] },
     rhythm: { h: 120, ly: 100, rows: [{ bpm: 104, x0: 20, sx: 92, y: 55, notes: [
       ["hap", 0, .75, 72, 0, 10, "n", 1], ["py", .75, .25, 72, 0, 0, 0, 0, 0, -9], ["and", 1, .5, 72, 0, 0, 0, 0, 0, 9], ["you", 1.5, .5, 72], ["know", 2, .75, 72, 0, 10, "n", 1], ["it", 2.75, .25, 71, 0, 0, 0, 0, 0, -7],
       ["clap", 3, .5, 72, 0, 0, 0, 0, 0, 10], ["your", 3.5, .5, 74], ["hands", 4, 1, 76, 0, 10, "n", 1], ["CLAP", 5, .5, "clap", 0, 11, "y", 1, 1], ["CLAP", 6, .5, "clap", 0, 11, "y", 1]] }] },
@@ -32,7 +32,7 @@
     groove: { h: 200, rows: [{ bpm: 108, x0: 60, sx: 160, ly: 95, notes: [
       [GROOVE_LABELS[0], 0, .5, "tap", 62, 6], [GROOVE_LABELS[1], .5, .5, "wood", 42, 6], [GROOVE_LABELS[2], 1, .5, "tap", 62, 6], [GROOVE_LABELS[3], 1.5, .5, "wood", 42, 6],
       [GROOVE_LABELS[4], 2, 1, "hit", 30, 14, "y", 1, 1], [GROOVE_LABELS[5], 3, 1, "hit", 30, 14, "y", 1]], feet: { y: 150, ly: 182, beats: [0, 1, 2, 3] } }] },
-    sync: { h: 140, rows: [{ bpm: 96, x0: 30, sx: 180, y: 55, ly: 100, notes: [
+    sync: { cycle: 1, h: 140, rows: [{ bpm: 96, x0: 30, sx: 180, y: 55, ly: 100, notes: [
       ["1", 0, .5, "kick", 0, 5], ["and", .5, .5, "clap", 0, 11, "y", 1, 1], ["2", 1, .5, "kick", 0, 5], ["and", 1.5, .5, "clap", 0, 11, "y", 1], ["3", 2, .5, "kick", 0, 5], ["and", 2.5, .5, "clap", 0, 11, "y", 1], ["4", 3, .5, "kick", 0, 5]] }] },
   };
   const NS = "http://www.w3.org/2000/svg";
@@ -47,8 +47,8 @@
     spec.rows.forEach((row, ri) => {
       if (row.tag) el("text", { x: 0, y: row.y - 26, class: "lab" }, G).textContent = row.tag;
       row.notes.forEach((n, ni) => {
-        const [lab, t, d, snd, yy, rr, c, bold, anchor, ldx] = n;
-        const x = row.x0 + t * row.sx;
+        const [lab, t, d, snd, yy, rr, c, bold, anchor, ldx, ddx] = n;
+        const x = row.x0 + t * row.sx + (ddx || 0);
         const y = spec.pitchY && typeof snd === "number" ? spec.pitchY(snd) : (yy || row.y || 60);
         const r = rr || (spec.rad ? spec.rad[ni] : 6);
         if (d > 1 && HOLD.has(lab)) el("line", { x1: x + r + 6, x2: Math.min(610, row.x0 + (t + d) * row.sx - 10), y1: y, y2: y, stroke: col.n, "stroke-width": 2.5, "stroke-linecap": "round", opacity: .35 }, G);
@@ -65,7 +65,6 @@
       });
       if (row.feet) {
         row.feet.beats.forEach(b => { const ci = el("circle", { cx: row.x0 + b * row.sx, cy: row.feet.y, r: 7, fill: col.f }, G); items.push({ ci, row: ri, t: b, d: .3, snd: "kick2", vel: .8 }); });
-        el("text", { x: 0, y: row.feet.ly, class: "lab" }, G).textContent = "your feet";
       }
     });
     requestAnimationFrame(() => { try { const bb = G.getBBox(); G.setAttribute("transform", `translate(${(620 - bb.width) / 2 - bb.x},0)`); } catch (e) { } });
@@ -75,7 +74,13 @@
       stop(); const AC = S.AC; bus = AC.createGain(); bus.connect(S.master); S.setOut(bus); const t0 = AC.currentTime + 0.1; let off = 0;
       spec.rows.forEach((row, ri) => {
         const spb = 60 / row.bpm; off += (row.gap || 0) * (ri ? spb : 0); let end = 0;
-        const its = items.filter(it => it.row === ri);
+        let its = items.filter(it => it.row === ri);
+        if (spec.cycle) {   // pass 1: only the counts, pass 2: only the ands, pass 3: everything
+          const pass = box._pass = ((box._pass ?? -1) + 1) % 3;
+          const keep = it => pass === 2 || (pass === 0 ? it.snd !== "clap" : it.snd === "clap");
+          items.forEach(it => { const m = !keep(it); it.ci.classList.toggle("mute", m); it.tx && it.tx.classList.toggle("mute", m); });
+          its = its.filter(keep);
+        }
         its.forEach(it => {
           const at = t0 + off + it.t * spb, dur = it.d * spb, s = it.snd;
           if (typeof s === "number") S.piano(s, at, dur, it.vel);
@@ -118,20 +123,25 @@
   // ---------- the 1 e & a beat ----------
   const b4 = [...document.querySelectorAll(".beat4 i")];
   let b4timer = null;
+  const b4s = [...document.querySelectorAll(".beat4 .b4")], b4n = document.getElementById("b4n");
   function b4start() {
-    b4stop(); const AC = S.AC; let t = AC.currentTime + 0.1, k = 0; const spb = 60 / 96 / 2;
-    const hitsOf = i => [() => Dr.hat(t, .9), () => (Dr.kick(t, 1), Dr.hat(t, .5)), () => (Dr.snare(t, .75)), () => (Dr.kick(t, .9), Dr.snare(t, 1))][i];
+    b4stop(); const AC = S.AC; let t = AC.currentTime + 0.1, k = 0; const spb = 60 / 94 / 4;   // sixteenth notes at 94 bpm
+    const hit = (beat, sub) => {
+      if (sub === 0) { Dr.hat(t, 1); if (beat % 2 === 0) Dr.kick(t, 1); else Dr.snare(t, 0.95); }
+      else if (sub === 2) { Dr.hat(t, 0.7); if (beat === 2) Dr.kick(t, 0.7); }
+      else Dr.hat(t, 0.38);
+    };
     const tick = () => {
       while (t < AC.currentTime + 0.15) {
-        const i = k % 4; hitsOf(i)(); const ms = (t - AC.currentTime) * 1000;
-        setTimeout(() => { b4.forEach(x => x.classList.remove("on")); b4[i].classList.add("on"); }, ms);
-        setTimeout(() => b4[i].classList.remove("on"), ms + 140);
+        const sub = k % 4, beat = Math.floor(k / 4) % 4; hit(beat, sub); const ms = (t - AC.currentTime) * 1000;
+        setTimeout(() => { b4.forEach(x => x.classList.remove("on")); b4s.forEach(x => x.classList.remove("on")); b4[sub].classList.add("on"); b4s[sub] && b4s[sub].classList.add("on"); if (sub === 0 && b4n) b4n.textContent = beat + 1; }, ms);
+        setTimeout(() => { b4[sub].classList.remove("on"); }, ms + 120);
         t += spb; k++;
       }
     };
     tick(); b4timer = setInterval(tick, 40);
   }
-  function b4stop() { clearInterval(b4timer); b4timer = null; b4.forEach(x => x.classList.remove("on")); }
+  function b4stop() { clearInterval(b4timer); b4timer = null; b4.forEach(x => x.classList.remove("on")); b4s.forEach(x => x.classList.remove("on")); if (b4n) b4n.textContent = 1; }
 
   // ---------- sections: reveal + autoplay ----------
   const secs = [...document.querySelectorAll("section.scr")];
@@ -142,7 +152,7 @@
     if (!S.ready) return;
     if (sec.id === "count") setTimeout(() => current === sec && b4start(), 500);
     const d = sec.querySelector(".dia");
-    if (d) { d._stop(); d._loopNext = () => current === sec && d._play(); clearTimeout(d._t); d._t = setTimeout(() => current === sec && d._play(), 700); }
+    if (d) { d._stop(); d._pass = -1; d._loopNext = () => current === sec && d._play(); clearTimeout(d._t); d._t = setTimeout(() => current === sec && d._play(), 700); }
   }
   function leave(sec) { if (sec.id === "count") b4stop(); const d = sec.querySelector(".dia"); if (d) { d._loopNext = null; clearTimeout(d._t); d._stop(); } }
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { if (current && current !== e.target) leave(current); enter(e.target); } }), { threshold: 0.55 });
@@ -151,10 +161,152 @@
   // ---------- heavy smooth scroll with snapping ----------
   let lenis = null;
   if (window.Lenis) {
-    lenis = new Lenis({ duration: 1.6, easing: t => 1 - Math.pow(1 - t, 4), wheelMultiplier: 0.9, smoothWheel: true });
-    if (window.Snap) { const snap = new Snap(lenis, { type: "mandatory", duration: 1.7, easing: t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, debounce: 80 }); snap.addElements(secs, { align: ["start"] }); const ft = document.getElementById("foot"); if (ft) snap.addElement(ft, { align: ["end"] }); }
+    lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 1, touchMultiplier: 1.4, smoothWheel: true }); window.__lenis = lenis;
+    if (window.Snap) { const snap = new Snap(lenis, { type: "proximity", distanceThreshold: "28%", duration: 1.1, easing: t => 1 - Math.pow(1 - t, 3), debounce: 220 }); snap.addElements(secs.filter(x => !x.closest(".hwrap")), { align: ["start"] }); window.__snap = snap; const ft = document.getElementById("foot"); if (ft) snap.addElement(ft, { align: ["end"] }); }
     (function r(t) { lenis.raf(t); requestAnimationFrame(r); })();
   }
+
+  // ---------- horizontal scroll: the music terms slide left to right while you scroll down ----------
+  (function () {
+    const wrap = document.getElementById("hwrap"), track = document.getElementById("htrack");
+    if (!wrap || !track) return;
+    const panels = [...track.children], n = panels.length;
+    wrap.style.setProperty("--n", n);
+    let snapIds = [];
+    function layout() {
+      if (window.__snap) {
+        snapIds.forEach(f => { try { typeof f === "function" ? f() : window.__snap.remove && window.__snap.remove(f); } catch (e) { } });
+        const top = wrap.getBoundingClientRect().top + scrollY;
+        snapIds = panels.map((_, k) => window.__snap.add(top + k * innerHeight));
+      }
+      update();
+    }
+    function update() {
+      const top = wrap.getBoundingClientRect().top, total = wrap.offsetHeight - innerHeight;
+      const p = Math.min(1, Math.max(0, -top / Math.max(1, total)));
+      track.style.transform = `translate3d(${-p * (n - 1) * 100}vw,0,0)`;
+    }
+    if (lenis) lenis.on("scroll", update); addEventListener("scroll", update, { passive: true });
+    addEventListener("resize", layout); setTimeout(layout, 50); layout();
+  })();
+
+  // ---------- whole-screen colour change between yellow and black chapters ----------
+  (function () {
+    const Yc = "#F3EF12", Kc = "#231F20";
+    const hx = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mix = (a, b, t) => { const A = hx(a), B = hx(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(",")})`; };
+    const blocks = [...document.querySelectorAll("section, .gap, .tz, .fx, .hwrap, footer")];
+    const themeOf = el => el.classList.contains("gap") ? (el.classList.contains("light") ? Yc : Kc) : el.classList.contains("hwrap") ? Kc : (el.dataset.theme === "light" ? Yc : Kc);
+    const ease = t => t * t * (3 - 2 * t);
+    let last = "";
+    (function paint() {
+      const mid = innerHeight / 2; let col = null;
+      for (const el of blocks) {
+        if (el.closest(".hwrap") && el !== el.closest(".hwrap")) continue;
+        const r = el.getBoundingClientRect(); if (r.top > mid || r.bottom < mid) continue;
+        if (el.classList.contains("tz")) col = mix(el.dataset.from, el.dataset.to, ease(Math.min(1, Math.max(0, (mid - r.top) / r.height))));
+        else if (el.classList.contains("fx")) col = el.dataset.to;
+        else col = themeOf(el);
+        break;
+      }
+      if (col && col !== last) { document.documentElement.style.background = col; document.body.style.background = col; last = col; }
+      requestAnimationFrame(paint);
+    })();
+  })();
+
+  // ---------- dotted bands around the closing page: interactive, like the footer ----------
+  (function () {
+    document.querySelectorAll(".fx").forEach(fx => {
+      const cv = fx.querySelector("canvas"), x = cv.getContext("2d"); let W, H, D, dots = [], mx = -999, my = -999, rings = [], vis = false, heat;
+      const A = fx.dataset.from, B = fx.dataset.to;
+      function build() {
+        D = Math.min(devicePixelRatio || 1, 2); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * D; cv.height = H * D; x.setTransform(D, 0, 0, D, 0, 0);
+        const S = Math.max(14, W / 90); dots = [];
+        for (let yy = 0; yy < H; yy += S) for (let xx = (yy / S % 2) * S / 2; xx < W + S; xx += S) {
+          const t = yy / H, n = (Math.random() - 0.5) * 0.35, r = S * 0.75 * Math.max(0, Math.min(1.15, 1 - t * 1.25 + n));
+          if (r > 0.4) dots.push({ x: xx + (Math.random() - 0.5) * 2, y: yy + (Math.random() - 0.5) * 2, r });
+        }
+        heat = new Float32Array(dots.length);
+      }
+      new ResizeObserver(build).observe(cv);
+      new IntersectionObserver(es => vis = es[0].isIntersecting).observe(cv);
+      fx.addEventListener("pointermove", e => { const r = cv.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; });
+      fx.addEventListener("pointerleave", () => { mx = my = -999; });
+      fx.addEventListener("pointerdown", e => { if (document.body.classList.contains("editing")) return; const r = cv.getBoundingClientRect(); rings.push({ x: e.clientX - r.left, y: e.clientY - r.top, t0: performance.now() }); });
+      (function tick(now) {
+        requestAnimationFrame(tick); if (!vis || !dots.length) return;
+        x.fillStyle = B; x.fillRect(0, 0, W, H);
+        const maxR = Math.hypot(W, H), SPEED = 0.9, BAND = 55;
+        rings = rings.filter(r => (now - r.t0) * SPEED < maxR + BAND);
+        const p1 = new Path2D(), p2 = new Path2D();
+        for (let i = 0; i < dots.length; i++) {
+          const d = dots[i]; let px = d.x, py = d.y, push = 0;
+          const dx = px - mx, dy = py - my, dd = Math.hypot(dx, dy), R = 150;
+          if (dd < R) { const f = 1 - dd / R; heat[i] = Math.max(heat[i], f); px += dx / (dd || 1) * f * 14; py += dy / (dd || 1) * f * 14; }
+          for (const rg of rings) { const rad = (now - rg.t0) * SPEED, rx = d.x - rg.x, ry = d.y - rg.y, rd = Math.hypot(rx, ry), band = 1 - Math.abs(rd - rad) / BAND;
+            if (band > 0) { push = Math.max(push, band); px += rx / (rd || 1) * band * 10; py += ry / (rd || 1) * band * 10; } }
+          heat[i] *= 0.94; const g = Math.max(heat[i], push), r = d.r * (1 + g * 0.8) + g * 2.5;
+          const lit = g > 0.25; (lit ? p2 : p1).moveTo(px + r, py); (lit ? p2 : p1).arc(px, py, r, 0, 6.283);
+        }
+        x.fillStyle = A; x.fill(p1); x.fill(p2);
+      })(0);
+    });
+  })();
+
+
+  // ---------- hero logo: letter by letter heartbeat (1, e, &, a) ----------
+  // The outline itself is warped every frame: each letter scales as a whole from its own base,
+  // and only the joins between letters stretch, so the shape stays one piece.
+  (function () {
+    const P = document.getElementById("logoFull"), dot = document.getElementById("logoDot"); if (!P) return;
+    const D0 = P.getAttribute("d"), parts = D0.split(/(-?\d*\.?\d+)/);
+    const nums = []; parts.forEach((t, k) => { if (k % 2) nums.push(k); });
+    const pts = []; for (let k = 0; k < nums.length; k += 2) pts.push([+parts[nums[k]], +parts[nums[k + 1]], nums[k], nums[k + 1]]);
+    // each letter owns a hand traced region; the regions tile the logo and blend softly where letters join
+    const POLY = [
+      [[-200, -200], [240, -200], [240, 440], [-200, 760]],
+      [[240, -200], [690, -200], [700, 380], [915, 355], [690, 760], [-200, 760], [240, 440]],
+      [[690, -200], [945, -200], [965, 195], [915, 355], [700, 380]],
+      [[945, -200], [1600, -200], [1600, 760], [690, 760], [915, 355], [965, 195]]];
+    const ORG = [[165, 470], [470, 590], [810, 365], [1115, 590]], PEAK = [0.13, 0.11, 0.12, 0.11], SOFT = 26;
+    const sd = (poly, x, y) => {   // signed distance, positive inside
+      let inside = false, best = 1e9;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i], [xj, yj] = poly[j];
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+        const dx = xj - xi, dy = yj - yi, t = Math.max(0, Math.min(1, ((x - xi) * dx + (y - yi) * dy) / (dx * dx + dy * dy)));
+        best = Math.min(best, Math.hypot(x - xi - t * dx, y - yi - t * dy));
+      }
+      return inside ? best : -best;
+    };
+    const M = pts.map(p => { const w = POLY.map(pl => 1 / (1 + Math.exp(-sd(pl, p[0], p[1]) / SOFT))); const sum = w.reduce((a, b) => a + b, 0); return w.map(v => v / sum); });
+    const d0 = dot ? [+dot.getAttribute("cx"), +dot.getAttribute("cy"), +dot.getAttribute("r")] : null;
+    const STEP = 0.25, CYCLE = STEP * 4 + 0.5, ATT = 0.12;
+    const env = t => { if (t < 0) return 0; if (t < ATT) return 0.5 - 0.5 * Math.cos(Math.PI * t / ATT); const u = t - ATT; return Math.exp(-u / 0.17) * Math.cos(u * 6.5); };
+    const A = [0, 0, 0, 0];
+    function tick(now) {
+      const t = (now / 1000) % CYCLE;
+      for (let i = 0; i < 4; i++) A[i] = (env(t - i * STEP) + env(t - i * STEP + CYCLE)) * PEAK[i];
+      const out = parts.slice();
+      pts.forEach((p, j) => {
+        let x = p[0], y = p[1]; const m = M[j];
+        for (let i = 0; i < 4; i++) if (m[i] > 0.002) { const k = A[i] * m[i]; x += k * 0.92 * (p[0] - ORG[i][0]); y += k * 1.08 * (p[1] - ORG[i][1]); }
+        out[p[2]] = x.toFixed(1); out[p[3]] = y.toFixed(1);
+      });
+      P.setAttribute("d", out.join(""));
+      if (d0) { const k = A[0]; dot.setAttribute("cx", (d0[0] + k * 0.92 * (d0[0] - ORG[0][0])).toFixed(1)); dot.setAttribute("cy", (d0[1] + k * 1.08 * (d0[1] - ORG[0][1])).toFixed(1)); dot.setAttribute("r", (d0[2] * (1 + k)).toFixed(2)); }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  })();
+  // ---------- footer logo (same mark as the hero, in yellow) ----------
+  (function () {
+    const slot = document.querySelector(".flogo"), src = document.getElementById("heroSvg"); if (!slot || !src) return;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", src.getAttribute("viewBox"));
+    const path = document.getElementById("logoFull"), dot = document.getElementById("logoDot");
+    if (path) { const p = path.cloneNode(true); p.removeAttribute("id"); p.setAttribute("fill", "#F3EF12"); svg.appendChild(p); }
+    if (dot) { const c = dot.cloneNode(true); c.removeAttribute("id"); c.removeAttribute("class"); c.setAttribute("fill", "#F3EF12"); svg.appendChild(c); }
+    slot.appendChild(svg);
+  })();
 
   // ---------- cursor ----------
   const cur = document.getElementById("cursor"), heroSvg = document.getElementById("heroSvg"), heroCur = document.getElementById("heroCur"), hero = document.querySelector(".hero");
@@ -186,20 +338,41 @@
 
     // travelling dot: one stop per section, always visible, curved path
     const vh0 = innerHeight;
+    const vw0 = innerWidth;
     document.querySelectorAll(".words").forEach(blk => {
-      const r = blk.getBoundingClientRect(); if (r.bottom < -50 || r.top > vh0 + 50) return;
-      const p = Math.min(1, Math.max(0, (vh0 * 0.98 - r.top) / (vh0 * 0.5)));
+      const r = blk.getBoundingClientRect(); if (r.bottom < -50 || r.top > vh0 + 50 || r.right < -50 || r.left > vw0 + 50) return;
+      const hsec = blk._hs !== undefined ? blk._hs : (blk._hs = blk.closest(".hwrap section"));
+      const isP = blk.classList.contains("p");
+      let p;
+      if (hsec) { const L = hsec.getBoundingClientRect().left; p = Math.min(1, Math.max(0, (1 - L / vw0 - (isP ? 0.25 : 0.12)) / 0.55)); }
+      else if (isP) {
+        p = Math.min(1, Math.max(0, (vh0 * 0.82 - r.top) / Math.max(vh0 * 0.45, r.height + vh0 * 0.2)));
+        // once the whole paragraph sits on screen, let it finish filling in by itself
+        if (r.top > 0 && r.bottom < vh0 * 0.97 && p > 0.25) blk._auto = Math.min(1, Math.max(blk._auto || 0, p) + 0.012); else if (p < 0.05) blk._auto = 0;
+        p = Math.max(p, blk._auto || 0);
+      }
+      else p = Math.min(1, Math.max(0, (vh0 * 0.98 - r.top) / (vh0 * 0.5)));
       if (blk._p !== undefined && Math.abs(blk._p - p) < 0.002) return; blk._p = p;
       const ws = blk._ws || (blk._ws = [...blk.querySelectorAll(".w>span")]), n = ws.length || 1;
-      ws.forEach((w, k) => { const t = Math.min(1, Math.max(0, p * 1.6 - (k / n) * 0.6)); const e = 1 - Math.pow(1 - t, 3);
-        w.style.transform = e >= 1 ? "" : `translateY(${(1 - e) * 110}%) rotate(${(1 - e) * 5}deg)`; w.style.opacity = e; });
+      if (isP && !hsec) {
+        // scroll linked: words sit dim and light up one by one
+        const head = p * (n + 3);
+        ws.forEach((w, k) => { const t = Math.min(1, Math.max(0, (head - k) / 3)); const e = t * t * (3 - 2 * t);
+          w.style.transform = e >= 1 ? "" : `translateY(${(1 - e) * 0.18}em)`; w.style.opacity = (0.14 + 0.86 * e).toFixed(3); });
+      } else {
+        ws.forEach((w, k) => { const t = Math.min(1, Math.max(0, p * 1.6 - (k / n) * 0.6)); const e = 1 - Math.pow(1 - t, 3);
+          w.style.transform = e >= 1 ? "" : `translateY(${(1 - e) * 110}%) rotate(${(1 - e) * 5}deg)`; w.style.opacity = e; });
+      }
       blk.querySelectorAll(".pd").forEach(d => { d.style.opacity = p > 0.85 ? 1 : 0; });
     });
     const sy = scrollY, vh = innerHeight;
     const A = []; anchors.forEach(a => {
       const r = a.getBoundingClientRect(); const sec = a.closest("section");
       if (r.width < 1) { if (A.length) A.push({ ...A[A.length - 1], a }); return; }
-      A.push({ a, x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, s: sec ? sec.offsetTop : 0, c: a.dataset.c || K });
+      let st = 0;
+      if (sec && sec.closest(".hwrap")) { const hw = sec.closest(".hwrap"), idx = [...sec.parentElement.children].indexOf(sec); st = hw.getBoundingClientRect().top + sy + idx * vh; }
+      else if (sec) st = sec.getBoundingClientRect().top + sy;
+      A.push({ a, x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, s: st, c: a.dataset.c || K });
     });
     if (!A.length) return requestAnimationFrame(frame);
     for (let k = 1; k < A.length; k++) if (A[k].s <= A[k - 1].s) A[k].s = A[k - 1].s + 1;
