@@ -113,7 +113,7 @@
           const [w, inner] = wrap(); inner.textContent = part; frag.appendChild(w);
         });
         n.replaceWith(frag);
-      } else if (n.nodeType === 1 && !n.classList.contains("anchor")) {
+      } else if (n.nodeType === 1 && n.tagName !== "BR" && !n.classList.contains("anchor")) {
         const [w, inner] = wrap(); n.replaceWith(w); inner.appendChild(n);
       }
     });

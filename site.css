@@ -180,3 +180,6 @@ body.editing .dia.sel svg circle,body.editing .dia.sel svg text{cursor:grab}
 @keyframes rhy{0%{transform:scale(1)}14%{transform:scale(1.055)}45%{transform:scale(1.008)}100%{transform:scale(1)}}
 
 .dia .mute{opacity:.22;transition:opacity .3s}
+
+.closing .col.C{margin:0 auto;width:auto;max-width:90vw;text-align:left;align-items:flex-start}
+.closing .col.C .big{white-space:nowrap}
